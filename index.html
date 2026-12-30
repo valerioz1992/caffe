@@ -51,13 +51,18 @@ function msg(t,err=false){$('message').innerHTML='<div class="notice '+(err?'err
 function date(s){return new Date(s).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}
 function localIso(id){return new Date($(id).value).toISOString()}
 async function loadCalendar(){
- const [a,b]=await Promise.all([db.from('appointments').select('id,meeting_type,starts_at,ends_at,location').eq('status','confirmed').order('starts_at'),db.from('private_blocks').select('starts_at,ends_at').order('starts_at')]);
- if(a.error||b.error){$('calendar').textContent='Calendario temporaneamente non disponibile.';return}
- const items=[...(a.data||[]).map(x=>({...x,private:false})),...(b.data||[]).map(x=>({...x,private:true}))].sort((x,y)=>x.starts_at.localeCompare(y.starts_at));
- $('calendar').innerHTML=items.length?'':'<p class="muted">Nessun incontro o periodo occupato al momento.</p>';
- const sel=$('joinAppointment');sel.innerHTML='<option value="">Seleziona un incontro</option>';
- items.filter(x=>!x.private).forEach(x=>{const el=document.createElement('div');el.className='item';const strong=document.createElement('strong');strong.textContent=x.private?'Non disponibile':x.meeting_type;el.append(strong);const p=document.createElement('p');p.className='muted';p.textContent=date(x.starts_at)+' – '+date(x.ends_at)+(x.private?'':(x.location?' · '+x.location:''));el.append(p);$('calendar').append(el);
- if(!x.private){const o=document.createElement('option');o.value=x.id;o.textContent=x.meeting_type+' · '+date(x.starts_at);sel.append(o)}});
+ $('calendar').textContent='Caricamento…';
+ try{
+  const [a,b]=await Promise.all([db.from('appointments').select('id,meeting_type,starts_at,ends_at,location').eq('status','confirmed').order('starts_at'),db.from('private_blocks').select('starts_at,ends_at').order('starts_at')]);
+  if(a.error||b.error){$('calendar').textContent='Calendario temporaneamente non disponibile. Riprova tra poco.';return}
+  const items=[...(a.data||[]).map(x=>({...x,private:false})),...(b.data||[]).map(x=>({...x,private:true}))].sort((x,y)=>x.starts_at.localeCompare(y.starts_at));
+  $('calendar').innerHTML='';
+  const sel=$('joinAppointment');sel.innerHTML='<option value="">Seleziona un incontro</option>';
+  if(!items.length){$('calendar').textContent='Nessun incontro o periodo occupato al momento.';return}
+  items.forEach(x=>{const el=document.createElement('div');el.className='item';const strong=document.createElement('strong');strong.textContent=x.private?'Non disponibile':x.meeting_type;el.append(strong);const p=document.createElement('p');p.className='muted';p.textContent=date(x.starts_at)+' – '+date(x.ends_at)+(x.private?'':(x.location?' · '+x.location:''));el.append(p);$('calendar').append(el);
+   if(!x.private){const o=document.createElement('option');o.value=x.id;o.textContent=x.meeting_type+' · '+date(x.starts_at);sel.append(o)}
+  });
+ }catch(err){console.error('loadCalendar',err);$('calendar').textContent='Errore di collegamento al calendario. Controlla la connessione e aggiorna la pagina.'}
 }
 $('requestForm').addEventListener('submit',async e=>{e.preventDefault();const start=localIso('start'),end=localIso('end');if(new Date(end)<=new Date(start))return msg('L’orario di fine deve essere successivo a quello di inizio.',true);
  const {error}=await db.from('appointment_requests').insert({first_name:$('first').value.trim(),last_name:$('last').value.trim()||null,meeting_type:$('kind').value,starts_at:start,ends_at:end,location:$('place').value.trim()||null});if(error)return msg('Non sono riuscito a inviare la richiesta. Riprova.',true);e.target.reset();msg('Richiesta inviata! L’amministratore la valuterà.');});
