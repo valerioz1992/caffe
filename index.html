@@ -63,7 +63,7 @@ $('requestForm').addEventListener('submit',async e=>{e.preventDefault();const st
  const {error}=await db.from('appointment_requests').insert({first_name:$('first').value.trim(),last_name:$('last').value.trim()||null,meeting_type:$('kind').value,starts_at:start,ends_at:end,location:$('place').value.trim()||null});if(error)return msg('Non sono riuscito a inviare la richiesta. Riprova.',true);e.target.reset();msg('Richiesta inviata! L’amministratore la valuterà.');});
 $('joinForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await db.from('join_requests').insert({appointment_id:$('joinAppointment').value,first_name:$('joinName').value.trim(),last_name:$('joinLast').value.trim()||null});if(error)return msg('Non sono riuscito a inviare la richiesta.',true);e.target.reset();msg('Richiesta di partecipazione inviata!');});
 async function loadAdmin(){const {data:{user}}=await db.auth.getUser();if(!user){$('loginBox').classList.remove('hidden');$('adminBox').classList.add('hidden');return}
- const {data:yes,error}=await db.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
+ const {data:yes,error}=await db.rpc('is_admin');
  if(error||!yes){await db.auth.signOut();msg('Questo account non è autorizzato come amministratore.',true);return}
  $('loginBox').classList.add('hidden');$('adminBox').classList.remove('hidden');await loadRequests();await loadJoins();
 }
