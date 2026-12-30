@@ -93,7 +93,9 @@ async function loadJoins(){const {data,error}=await db.from('join_requests').sel
 }
 $('blockForm').addEventListener('submit',async e=>{e.preventDefault();const starts_at=localIso('blockStart'),ends_at=localIso('blockEnd');if(new Date(ends_at)<=new Date(starts_at))return msg('La fine deve essere successiva all’inizio.',true);const {error}=await db.from('private_blocks').insert({starts_at,ends_at});if(error)return msg('Non è stato possibile salvare il periodo.',true);e.target.reset();await loadCalendar();msg('Periodo segnato come non disponibile.')});
 // Avvia il calendario e verifica la sessione amministratore.
-Promise.race([loadCalendar(),new Promise(resolve=>setTimeout(()=>{$('calendar').textContent='Il calendario non risponde. Controlla la connessione e ricarica la pagina.';resolve();},12000))]);
+let calendarLoaded=false;
+loadCalendar().then(()=>{calendarLoaded=true}).catch(err=>{console.error('Avvio calendario',err);calendarLoaded=true});
+setTimeout(()=>{if(!calendarLoaded)$('calendar').textContent='Il calendario non risponde. Controlla la connessione e ricarica la pagina.'},12000);
 loadAdmin();
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script></body></html>
