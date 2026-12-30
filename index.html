@@ -79,7 +79,11 @@ async function loadCalendar(){
  try{
   const [a,b]=await Promise.all([db.from('appointments').select('id,meeting_type,starts_at,ends_at,location').eq('status','confirmed').order('starts_at'),db.from('private_blocks').select('starts_at,ends_at').order('starts_at')]);
   if(a.error||b.error){root.textContent='Calendario temporaneamente non disponibile. Riprova tra poco.';return}
-  const items=[...(a.data||[]).map(x=>({...x,private:false})),...(b.data||[]).map(x=>({...x,private:true}))];
+  let confirmedRows=[];
+  if(adminCalendarNames){const q=await db.from('appointment_requests').select('id,first_name,last_name,meeting_type,starts_at,ends_at,location').eq('status','confirmed');if(!q.error)confirmedRows=q.data||[];}
+  const stored=a.data||[];
+  const missing=confirmedRows.filter(r=>!stored.some(x=>x.meeting_type===r.meeting_type&&new Date(x.starts_at).getTime()===new Date(r.starts_at).getTime()&&new Date(x.ends_at).getTime()===new Date(r.ends_at).getTime())).map(r=>({...r,id:'confirmed-request-'+r.id,legacyRequest:true}));
+  const items=[...stored,...missing].map(x=>({...x,private:false})).concat((b.data||[]).map(x=>({...x,private:true})));
   let proposerRows=[],joinRows=[],participantLoadError='';
   if(adminCalendarNames){const [pr,jr]=await Promise.all([db.from('appointment_requests').select('first_name,last_name,meeting_type,starts_at,ends_at,status').eq('status','confirmed'),db.from('join_requests').select('appointment_id,first_name,last_name,status').eq('status','confirmed')]);if(pr.error)participantLoadError='Richieste iniziali: '+pr.error.message;else proposerRows=pr.data||[];if(jr.error)participantLoadError+=(participantLoadError?' · ':'')+'Partecipazioni: '+jr.error.message;else joinRows=jr.data||[]}
   let shownMonth=new Date(calendarShownMonth);let selectedKey=calendarSelectedKey;
