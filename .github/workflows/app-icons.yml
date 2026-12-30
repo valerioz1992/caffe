@@ -34,4 +34,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add caffe-icon-192.png caffe-icon-512.png
-          git diff --cached --quiet || (git commit -m "Generate Caffe PWA PNG icons" && git push)
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate Caffe PWA PNG icons"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
