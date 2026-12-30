@@ -72,6 +72,8 @@ $('endDate').addEventListener('change',()=>{$('end').value='';});
 $('endTime').addEventListener('change',()=>{$('end').value='';});
 $('confirmEnd').onclick=()=>{const sd=$('startDate').value,st=$('startTime').value,ed=$('endDate').value,et=$('endTime').value;if(!sd||!st||!ed||!et)return msg('Seleziona data e ora di fine.',true);if(ed<sd||(ed===sd&&et<=st))return msg('La fine deve essere successiva all’inizio.',true);$('end').value=ed+'T'+et;$('timeHelp').textContent='Orario confermato: '+new Date($('start').value).toLocaleString('it-IT')+' – '+new Date($('end').value).toLocaleString('it-IT')+'.';$('timeHelp').classList.add('time-confirmed')};
 let adminCalendarNames=false;
+let calendarShownMonth=new Date(2027,0,1);
+let calendarSelectedKey='2027-01-01';
 async function loadCalendar(){
  const root=$('calendar');root.textContent='Caricamento…';
  try{
@@ -80,7 +82,7 @@ async function loadCalendar(){
   const items=[...(a.data||[]).map(x=>({...x,private:false})),...(b.data||[]).map(x=>({...x,private:true}))];
   let proposerRows=[],joinRows=[],participantLoadError='';
   if(adminCalendarNames){const [pr,jr]=await Promise.all([db.from('appointment_requests').select('first_name,last_name,meeting_type,starts_at,ends_at,status').eq('status','confirmed'),db.from('join_requests').select('appointment_id,first_name,last_name,status').eq('status','confirmed')]);if(pr.error)participantLoadError='Richieste iniziali: '+pr.error.message;else proposerRows=pr.data||[];if(jr.error)participantLoadError+=(participantLoadError?' · ':'')+'Partecipazioni: '+jr.error.message;else joinRows=jr.data||[]}
-  const calendarStart=new Date(2027,0,1);const today=new Date();let shownMonth=new Date(2027,0,1);let selectedKey=keyOf(calendarStart);
+  let shownMonth=new Date(calendarShownMonth);let selectedKey=calendarSelectedKey;
   function keyOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
   function eventDays(x){const s=new Date(x.starts_at),e=new Date(x.ends_at);const out=[];let d=new Date(s.getFullYear(),s.getMonth(),s.getDate());const last=new Date(e.getFullYear(),e.getMonth(),e.getDate());while(d<=last&&out.length<370){out.push(keyOf(d));d.setDate(d.getDate()+1)}return out}
   const marked=new Map();
@@ -88,9 +90,9 @@ async function loadCalendar(){
   function render(){
    root.innerHTML='';
    const head=document.createElement('div');head.className='month-head';
-   const prev=document.createElement('button');prev.type='button';prev.className='secondary';prev.textContent='‹';prev.setAttribute('aria-label','Mese precedente');prev.disabled=shownMonth.getFullYear()===2027&&shownMonth.getMonth()===0;prev.onclick=()=>{if(shownMonth.getFullYear()===2027&&shownMonth.getMonth()===0)return;shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()-1,1);render()};
+   const prev=document.createElement('button');prev.type='button';prev.className='secondary';prev.textContent='‹';prev.setAttribute('aria-label','Mese precedente');prev.disabled=shownMonth.getFullYear()===2027&&shownMonth.getMonth()===0;prev.onclick=()=>{if(shownMonth.getFullYear()===2027&&shownMonth.getMonth()===0)return;shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()-1,1);calendarShownMonth=new Date(shownMonth);render()};
    const name=document.createElement('strong');name.textContent=shownMonth.toLocaleDateString('it-IT',{month:'long',year:'numeric'});
-   const next=document.createElement('button');next.type='button';next.className='secondary';next.textContent='›';next.setAttribute('aria-label','Mese successivo');next.onclick=()=>{shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()+1,1);render()};
+   const next=document.createElement('button');next.type='button';next.className='secondary';next.textContent='›';next.setAttribute('aria-label','Mese successivo');next.onclick=()=>{shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()+1,1);calendarShownMonth=new Date(shownMonth);render()};
    head.append(prev,name,next);root.append(head);
    const grid=document.createElement('div');grid.className='month-grid';
    ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].forEach(w=>{const el=document.createElement('div');el.className='month-weekday';el.textContent=w;grid.append(el)});
@@ -102,7 +104,7 @@ async function loadCalendar(){
     if(list.length){btn.classList.add('has-event');if(list.some(x=>x.private))btn.classList.add('has-private');const dot=document.createElement('span');dot.className='event-dot';btn.append(dot)}
     if(k===selectedKey)btn.classList.add('selected');
     btn.setAttribute('aria-label',d.toLocaleDateString('it-IT')+(list.length?', '+list.length+' impegni':''));
-    btn.onclick=()=>{selectedKey=k;render()};
+    btn.onclick=()=>{selectedKey=k;calendarSelectedKey=k;render()};
     grid.append(btn);
    }
    root.append(grid);
