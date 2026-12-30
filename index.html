@@ -170,14 +170,16 @@ function showJoinAlert(rows){
  box.append(close);backdrop.append(box);document.body.append(backdrop);
 }
 async function loadJoins(){
- const {data,error}=await db.from('join_requests').select('id,first_name,last_name,status,appointment_id,created_at').order('created_at',{ascending:false});
  const root=$('joins');root.innerHTML='';
- if(error){root.textContent='Impossibile caricare le richieste: '+error.message;return}
- const pending=(data||[]).filter(r=>r.status==='pending');
+ const [jr,ar]=await Promise.all([db.from('join_requests').select('id,first_name,last_name,status,appointment_id,created_at').order('created_at',{ascending:false}),db.from('appointments').select('id').eq('status','confirmed')]);
+ if(jr.error||ar.error){root.textContent='Impossibile caricare le richieste: '+(jr.error?.message||ar.error?.message);return}
+ const activeIds=new Set((ar.data||[]).map(a=>a.id));
+ const visible=(jr.data||[]).filter(r=>activeIds.has(r.appointment_id));
+ const pending=visible.filter(r=>r.status==='pending');
  if(knownPendingJoinIds!==null){const fresh=pending.filter(r=>!knownPendingJoinIds.has(r.id));if(fresh.length)showJoinAlert(fresh)}
  knownPendingJoinIds=new Set(pending.map(r=>r.id));
- if(!data?.length){root.textContent='Nessuna richiesta.';return}
- data.forEach(r=>{const el=document.createElement('div');el.className='item';const p=document.createElement('p');p.textContent=r.first_name+' '+(r.last_name||'')+' · '+r.status;el.append(p);if(r.status==='pending'){for(const [label,status] of [['Approva','confirmed'],['Rifiuta','rejected']]){const b=document.createElement('button');b.textContent=label;if(status==='rejected')b.className='danger';b.onclick=async()=>{b.disabled=true;const {error}=await db.from('join_requests').update({status}).eq('id',r.id);if(error){b.disabled=false;return msg('Non è stato possibile aggiornare la richiesta: '+error.message,true)}await loadJoins();await loadCalendar()};el.append(b)}}root.append(el)});
+ if(!visible.length){root.textContent='Nessuna richiesta per gli appuntamenti attualmente confermati.';return}
+ visible.forEach(r=>{const el=document.createElement('div');el.className='item';const p=document.createElement('p');p.textContent=r.first_name+' '+(r.last_name||'')+' · '+r.status;el.append(p);if(r.status==='pending'){for(const [label,status] of [['Approva','confirmed'],['Rifiuta','rejected']]){const b=document.createElement('button');b.textContent=label;if(status==='rejected')b.className='danger';b.onclick=async()=>{b.disabled=true;const {error}=await db.from('join_requests').update({status}).eq('id',r.id);if(error){b.disabled=false;return msg('Non è stato possibile aggiornare la richiesta: '+error.message,true)}await loadJoins();await loadCalendar()};el.append(b)}}root.append(el)});
 }
 $('blockForm').addEventListener('submit',async e=>{e.preventDefault();const starts_at=localIso('blockStart'),ends_at=localIso('blockEnd');if(new Date(ends_at)<=new Date(starts_at))return msg('La fine deve essere successiva all’inizio.',true);const {error}=await db.from('private_blocks').insert({starts_at,ends_at});if(error)return msg('Non è stato possibile salvare il periodo.',true);e.target.reset();await loadCalendar();msg('Periodo segnato come non disponibile.')});
 // Avvia il calendario e verifica la sessione amministratore.
