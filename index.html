@@ -71,7 +71,7 @@ async function loadCalendar(){
   const [a,b]=await Promise.all([db.from('appointments').select('id,meeting_type,starts_at,ends_at,location').eq('status','confirmed').order('starts_at'),db.from('private_blocks').select('starts_at,ends_at').order('starts_at')]);
   if(a.error||b.error){root.textContent='Calendario temporaneamente non disponibile. Riprova tra poco.';return}
   const items=[...(a.data||[]).map(x=>({...x,private:false})),...(b.data||[]).map(x=>({...x,private:true}))];
-  const today=new Date();let shownMonth=new Date(today.getFullYear(),today.getMonth(),1);let selectedKey=keyOf(today);
+  const calendarStart=new Date(2027,0,1);const today=new Date();let shownMonth=new Date(2027,0,1);let selectedKey=keyOf(calendarStart);
   function keyOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
   function eventDays(x){const s=new Date(x.starts_at),e=new Date(x.ends_at);const out=[];let d=new Date(s.getFullYear(),s.getMonth(),s.getDate());const last=new Date(e.getFullYear(),e.getMonth(),e.getDate());while(d<=last&&out.length<370){out.push(keyOf(d));d.setDate(d.getDate()+1)}return out}
   const marked=new Map();
@@ -79,7 +79,7 @@ async function loadCalendar(){
   function render(){
    root.innerHTML='';
    const head=document.createElement('div');head.className='month-head';
-   const prev=document.createElement('button');prev.type='button';prev.className='secondary';prev.textContent='‹';prev.setAttribute('aria-label','Mese precedente');prev.onclick=()=>{shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()-1,1);render()};
+   const prev=document.createElement('button');prev.type='button';prev.className='secondary';prev.textContent='‹';prev.setAttribute('aria-label','Mese precedente');prev.disabled=shownMonth.getFullYear()===2027&&shownMonth.getMonth()===0;prev.onclick=()=>{if(shownMonth.getFullYear()===2027&&shownMonth.getMonth()===0)return;shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()-1,1);render()};
    const name=document.createElement('strong');name.textContent=shownMonth.toLocaleDateString('it-IT',{month:'long',year:'numeric'});
    const next=document.createElement('button');next.type='button';next.className='secondary';next.textContent='›';next.setAttribute('aria-label','Mese successivo');next.onclick=()=>{shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()+1,1);render()};
    head.append(prev,name,next);root.append(head);
@@ -139,7 +139,7 @@ async function loadAdmin(){
   await Promise.all([loadAppointments(),loadRequests(),loadJoins()]);
  }catch(err){console.error('loadAdmin',err);setAdminStatus('visitor','ACCESSO NON VERIFICATO · controlla la connessione e riprova')}
 }
-$('adminTrigger').onclick=()=>{const section=$('adminSection');section.classList.toggle('hidden');if(!section.classList.contains('hidden')){if($('adminBox').classList.contains('hidden'))$('email').focus();section.scrollIntoView({behavior:'smooth',block:'start'})}};
+$('adminTrigger').onclick=()=>{const section=$('adminSection');section.classList.toggle('hidden');if(!section.classList.contains('hidden')){const loggedIn=!$('adminBox').classList.contains('hidden');$('adminSection').querySelector('h2').textContent=loggedIn?'Area amministratore':'Accedi come amministratore';if(!loggedIn)$('email').focus();section.scrollIntoView({behavior:'smooth',block:'start'})}};
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error){setAdminStatus('visitor','MODALITÀ VISITATORE · accesso non effettuato');return msg('Accesso non riuscito: controlla email e password.',true)}await loadAdmin()});
 $('logout').onclick=async()=>{await db.auth.signOut();await loadAdmin();msg('Sei uscito dall’area amministratore.')};
 async function loadAppointments(){const {data,error}=await db.from('appointments').select('id,meeting_type,starts_at,ends_at,location').eq('status','confirmed').order('starts_at');const root=$('adminAppointments');root.innerHTML='';if(error){root.textContent='Impossibile caricare gli appuntamenti.';return}if(!data.length){root.textContent='Nessun appuntamento confermato.';return}data.forEach(a=>{const el=document.createElement('div');el.className='item';const p=document.createElement('p');p.textContent=a.meeting_type+' · '+date(a.starts_at)+' – '+date(a.ends_at)+(a.location?' · '+a.location:'');el.append(p);const b=document.createElement('button');b.className='danger';b.type='button';b.textContent='Annulla appuntamento';b.onclick=async()=>{if(!confirm('Vuoi davvero annullare questo appuntamento? Non sarà più visibile nel calendario degli amici.'))return;const {error}=await db.from('appointments').delete().eq('id',a.id);if(error)return msg('Non è stato possibile annullare l’appuntamento. Verifica le autorizzazioni.',true);await loadAppointments();await loadCalendar();msg('Appuntamento annullato.')};el.append(b);root.append(el)})}
