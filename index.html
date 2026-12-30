@@ -67,10 +67,19 @@ async function loadCalendar(){
 $('requestForm').addEventListener('submit',async e=>{e.preventDefault();const start=localIso('start'),end=localIso('end');if(new Date(end)<=new Date(start))return msg('L’orario di fine deve essere successivo a quello di inizio.',true);
  const {error}=await db.from('appointment_requests').insert({first_name:$('first').value.trim(),last_name:$('last').value.trim()||null,meeting_type:$('kind').value,starts_at:start,ends_at:end,location:$('place').value.trim()||null});if(error)return msg('Non sono riuscito a inviare la richiesta. Riprova.',true);e.target.reset();msg('Richiesta inviata! L’amministratore la valuterà.');});
 $('joinForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await db.from('join_requests').insert({appointment_id:$('joinAppointment').value,first_name:$('joinName').value.trim(),last_name:$('joinLast').value.trim()||null});if(error)return msg('Non sono riuscito a inviare la richiesta.',true);e.target.reset();msg('Richiesta di partecipazione inviata!');});
-async function loadAdmin(){const {data:{user}}=await db.auth.getUser();if(!user){$('loginBox').classList.remove('hidden');$('adminBox').classList.add('hidden');return}
- const {data:yes,error}=await db.rpc('is_admin');
- if(error||!yes){await db.auth.signOut();msg('Questo account non è autorizzato come amministratore.',true);return}
- $('loginBox').classList.add('hidden');$('adminBox').classList.remove('hidden');await loadAppointments();await loadRequests();await loadJoins();
+async function loadAdmin(){
+ setAdminStatus('checking','Verifica accesso amministratore…');
+ $('loginBox').classList.remove('hidden');$('adminBox').classList.add('hidden');
+ try{
+  const result=await Promise.race([db.auth.getUser(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('timeout')),12000))]);
+  const user=result.data?.user;
+  if(result.error||!user){setAdminStatus('visitor','MODALITÀ VISITATORE · non sei connesso come amministratore');return}
+  const check=await Promise.race([db.rpc('is_admin'),new Promise((_,reject)=>setTimeout(()=>reject(new Error('timeout')),12000))]);
+  if(check.error||!check.data){setAdminStatus('visitor','MODALITÀ VISITATORE · account non riconosciuto come amministratore');await db.auth.signOut();return}
+  setAdminStatus('admin','MODALITÀ AMMINISTRATORE ATTIVA · accesso verificato');
+  $('loginBox').classList.add('hidden');$('adminBox').classList.remove('hidden');
+  await Promise.all([loadAppointments(),loadRequests(),loadJoins()]);
+ }catch(err){console.error('loadAdmin',err);setAdminStatus('visitor','ACCESSO NON VERIFICATO · controlla la connessione e riprova')}
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error){setAdminStatus('visitor','MODALITÀ VISITATORE · accesso non effettuato');return msg('Accesso non riuscito: controlla email e password.',true)}await loadAdmin()});
 $('logout').onclick=async()=>{await db.auth.signOut();await loadAdmin();msg('Sei uscito dall’area amministratore.')};
@@ -81,6 +90,6 @@ async function loadJoins(){const {data,error}=await db.from('join_requests').sel
  data.forEach(r=>{const el=document.createElement('div');el.className='item';const p=document.createElement('p');p.textContent=r.first_name+' '+(r.last_name||'')+' · '+r.status;el.append(p);if(r.status==='pending'){for(const [label,status] of [['Approva','confirmed'],['Rifiuta','rejected']]){const b=document.createElement('button');b.textContent=label;if(status==='rejected')b.className='danger';b.onclick=async()=>{await db.from('join_requests').update({status}).eq('id',r.id);await loadJoins()};el.append(b)}}root.append(el)});
 }
 $('blockForm').addEventListener('submit',async e=>{e.preventDefault();const starts_at=localIso('blockStart'),ends_at=localIso('blockEnd');if(new Date(ends_at)<=new Date(starts_at))return msg('La fine deve essere successiva all’inizio.',true);const {error}=await db.from('private_blocks').insert({starts_at,ends_at});if(error)return msg('Non è stato possibile salvare il periodo.',true);e.target.reset();await loadCalendar();msg('Periodo segnato come non disponibile.')});
-// Restore the persisted Supabase session on page load. Avoid async database work inside auth callbacks.\nloadCalendar();\ndb.auth.getSession().then(({data,error})=>{if(error){msg('Impossibile ripristinare la sessione. Accedi di nuovo.',true);return;}loadAdmin();});
+// Avvia il calendario e verifica la sessione amministratore.\nPromise.race([loadCalendar(),new Promise(resolve=>setTimeout(()=>{$('calendar').textContent='Il calendario non risponde. Controlla la connessione e ricarica la pagina.';resolve();},12000))]);\nloadAdmin();
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script></body></html>
