@@ -1,0 +1,10 @@
+{
+  "name": "Caffè Admin",
+  "short_name": "Caffè Admin",
+  "start_url": "./admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5ee",
+  "theme_color": "#71836d",
+  "icons": []
+}
