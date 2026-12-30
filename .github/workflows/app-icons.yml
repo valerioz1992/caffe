@@ -1,0 +1,37 @@
+name: Generate Caffe app icons
+on:
+  push:
+    paths:
+      - 'admin-manifest.webmanifest'
+      - 'caffe-icon.svg'
+      - '.github/workflows/app-icons.yml'
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install sharp
+      - name: Create PNG icons
+        run: |
+          node - <<'NODE'
+          const sharp = require('sharp');
+          const fs = require('fs');
+          const svg = fs.readFileSync('caffe-icon.svg');
+          (async () => {
+            await sharp(svg).resize(192,192).png().toFile('caffe-icon-192.png');
+            await sharp(svg).resize(512,512).png().toFile('caffe-icon-512.png');
+          })().catch(e => { console.error(e); process.exit(1); });
+          NODE
+      - name: Commit generated icons
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add caffe-icon-192.png caffe-icon-512.png
+          git diff --cached --quiet || (git commit -m "Generate Caffe PWA PNG icons" && git push)
