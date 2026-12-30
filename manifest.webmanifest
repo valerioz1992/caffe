@@ -1,0 +1,9 @@
+{
+  "name": "Caffè?",
+  "short_name": "Caffè?",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f5ee",
+  "theme_color": "#71836d",
+  "icons": []
+}
