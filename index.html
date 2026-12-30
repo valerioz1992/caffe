@@ -29,11 +29,7 @@ label{display:block;font-size:.9rem;font-weight:650;margin:11px 0 5px}input,sele
 <label for="place">Luogo (facoltativo)</label><input id="place" maxlength="160">
 <button type="submit">Invia richiesta</button></form></section>
 <section class="card"><h2>📅 Il calendario</h2><div id="calendar" class="muted">Caricamento…</div></section>
-<section class="card"><h2>🙋 Unisciti a un incontro</h2><form id="joinForm">
-<label for="joinName">Nome *</label><input id="joinName" maxlength="80" required>
-<label for="joinLast">Cognome (facoltativo)</label><input id="joinLast" maxlength="80">
-<label for="joinAppointment">Incontro</label><select id="joinAppointment" required><option value="">Seleziona un incontro</option></select>
-<button type="submit">Chiedi di partecipare</button></form><p class="muted">La richiesta sarà valutata dall'amministratore.</p></section>
+
 <section class="card"><h2>🔐 Area amministratore</h2>
 <div id="loginBox"><form id="loginForm"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button>Accedi</button></form></div>
 <div id="adminBox" class="hidden"><div class="row"><strong>Sei nell'area amministratore</strong><button id="logout" class="secondary" type="button">Esci</button></div>
@@ -58,16 +54,32 @@ async function loadCalendar(){
   if(a.error||b.error){$('calendar').textContent='Calendario temporaneamente non disponibile. Riprova tra poco.';return}
   const items=[...(a.data||[]).map(x=>({...x,private:false})),...(b.data||[]).map(x=>({...x,private:true}))].sort((x,y)=>x.starts_at.localeCompare(y.starts_at));
   $('calendar').innerHTML='';
-  const sel=$('joinAppointment');sel.innerHTML='<option value="">Seleziona un incontro</option>';
   if(!items.length){$('calendar').textContent='Nessun incontro o periodo occupato al momento.';return}
-  items.forEach(x=>{const el=document.createElement('div');el.className='item';const strong=document.createElement('strong');strong.textContent=x.private?'Non disponibile':x.meeting_type;el.append(strong);const p=document.createElement('p');p.className='muted';p.textContent=date(x.starts_at)+' – '+date(x.ends_at)+(x.private?'':(x.location?' · '+x.location:''));el.append(p);$('calendar').append(el);
-   if(!x.private){const o=document.createElement('option');o.value=x.id;o.textContent=x.meeting_type+' · '+date(x.starts_at);sel.append(o)}
+  items.forEach(x=>{
+   const el=document.createElement('div');el.className='item';
+   const strong=document.createElement('strong');strong.textContent=x.private?'Non disponibile':x.meeting_type;el.append(strong);
+   const p=document.createElement('p');p.className='muted';p.textContent=date(x.starts_at)+' – '+date(x.ends_at)+(x.private?'':(x.location?' · '+x.location:''));el.append(p);
+   if(!x.private){
+    const toggle=document.createElement('button');toggle.type='button';toggle.className='secondary';toggle.textContent='Unisciti all’incontro';
+    const panel=document.createElement('div');panel.className='notice hidden';
+    const form=document.createElement('form');
+    const nameLabel=document.createElement('label');nameLabel.textContent='Nome *';
+    const name=document.createElement('input');name.required=true;name.maxLength=80;name.autocomplete='given-name';
+    const lastLabel=document.createElement('label');lastLabel.textContent='Cognome (facoltativo)';
+    const last=document.createElement('input');last.maxLength=80;last.autocomplete='family-name';
+    const send=document.createElement('button');send.type='submit';send.textContent='Invia richiesta';
+    form.append(nameLabel,name,lastLabel,last,send);panel.append(form);
+    toggle.onclick=()=>{panel.classList.toggle('hidden');if(!panel.classList.contains('hidden'))name.focus()};
+    form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;send.textContent='Invio…';const {error}=await db.from('join_requests').insert({appointment_id:x.id,first_name:name.value.trim(),last_name:last.value.trim()||null});send.disabled=false;send.textContent='Invia richiesta';if(error)return msg('Non sono riuscito a inviare la richiesta. Riprova.',true);form.reset();panel.classList.add('hidden');msg('Richiesta di partecipazione inviata! L’amministratore la valuterà.')});
+    el.append(toggle,panel);
+   }
+   $('calendar').append(el);
   });
  }catch(err){console.error('loadCalendar',err);$('calendar').textContent='Errore di collegamento al calendario. Controlla la connessione e aggiorna la pagina.'}
 }
 $('requestForm').addEventListener('submit',async e=>{e.preventDefault();const start=localIso('start'),end=localIso('end');if(new Date(end)<=new Date(start))return msg('L’orario di fine deve essere successivo a quello di inizio.',true);
  const {error}=await db.from('appointment_requests').insert({first_name:$('first').value.trim(),last_name:$('last').value.trim()||null,meeting_type:$('kind').value,starts_at:start,ends_at:end,location:$('place').value.trim()||null});if(error)return msg('Non sono riuscito a inviare la richiesta. Riprova.',true);e.target.reset();msg('Richiesta inviata! L’amministratore la valuterà.');});
-$('joinForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await db.from('join_requests').insert({appointment_id:$('joinAppointment').value,first_name:$('joinName').value.trim(),last_name:$('joinLast').value.trim()||null});if(error)return msg('Non sono riuscito a inviare la richiesta.',true);e.target.reset();msg('Richiesta di partecipazione inviata!');});
+
 async function loadAdmin(){
  setAdminStatus('checking','Verifica accesso amministratore…');
  $('loginBox').classList.remove('hidden');$('adminBox').classList.add('hidden');
