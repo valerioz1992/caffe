@@ -19,7 +19,6 @@ label{display:block;font-size:.9rem;font-weight:650;margin:11px 0 5px}input,sele
 <p class="intro">Proponi un incontro oppure guarda quando c'è già qualcosa in programma. I nomi di chi invia le richieste restano visibili soltanto all'amministratore.</p>
 <div id="adminStatus" class="admin-status checking"><span class="dot"></span><span>Verifica accesso amministratore…</span></div><div id="message" aria-live="polite"></div>
 <div class="grid">
-<section class="card"><h2>📅 Il calendario</h2><div id="calendar" class="muted">Caricamento…</div></section>
 <section class="card"><h2>☕ Proponi un incontro</h2>
 <form id="requestForm">
 <label for="first">Nome *</label><input id="first" maxlength="80" required>
@@ -29,6 +28,7 @@ label{display:block;font-size:.9rem;font-weight:650;margin:11px 0 5px}input,sele
 <label for="end">Quando finirebbe?</label><input id="end" type="datetime-local" required>
 <label for="place">Luogo (facoltativo)</label><input id="place" maxlength="160">
 <button type="submit">Invia richiesta</button></form></section>
+<section class="card"><h2>📅 Il calendario</h2><div id="calendar" class="muted">Caricamento…</div></section>
 <section class="card"><h2>🙋 Unisciti a un incontro</h2><form id="joinForm">
 <label for="joinName">Nome *</label><input id="joinName" maxlength="80" required>
 <label for="joinLast">Cognome (facoltativo)</label><input id="joinLast" maxlength="80">
