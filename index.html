@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#6f806b"><title>Caffè? ☕</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+:root{--ink:#29352d;--muted:#6d786e;--sage:#71836d;--cream:#f7f5ee;--paper:#fffefa;--line:#e4e5da;--red:#a64e43}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--sage);color:white;padding:28px 20px 34px}header .wrap,main{max-width:900px;margin:auto}h1{font-size:clamp(2rem,6vw,3rem);margin:0}header p{margin:4px 0 0;opacity:.9}
+main{padding:22px 16px 60px}.intro{margin:0 0 20px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 5px 18px #3344220b}h2{font-size:1.2rem;margin:0 0 14px}
+label{display:block;font-size:.9rem;font-weight:650;margin:11px 0 5px}input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d7dbd0;border-radius:10px;background:white;color:var(--ink);font:inherit}button{border:0;border-radius:999px;background:var(--sage);color:white;padding:11px 17px;font:inherit;font-weight:650;cursor:pointer;margin-top:14px}button.secondary{background:#e8ece4;color:var(--ink)}button.danger{background:#a64e43}.muted{color:var(--muted);font-size:.9rem}.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.tag{display:inline-block;background:#edf0e8;border-radius:99px;padding:3px 9px;font-size:.78rem;margin-right:5px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row button{margin-top:8px}.hidden{display:none!important}.notice{padding:11px 13px;border-radius:12px;background:#edf0e8;margin:12px 0}.error{background:#f8e9e5;color:#873d34}.success{background:#e7f1e7;color:#315d3b}footer{text-align:center;color:var(--muted);font-size:.85rem;padding:25px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Caffè? ☕</h1><p>Un'occasione semplice per vedersi.</p></div></header>
+<main>
+<p class="intro">Proponi un incontro oppure guarda quando c'è già qualcosa in programma. I nomi di chi invia le richieste restano visibili soltanto all'amministratore.</p>
+<div id="message" aria-live="polite"></div>
+<div class="grid">
+<section class="card"><h2>📅 Il calendario</h2><div id="calendar" class="muted">Caricamento…</div></section>
+<section class="card"><h2>☕ Proponi un incontro</h2>
+<form id="requestForm">
+<label for="first">Nome *</label><input id="first" maxlength="80" required>
+<label for="last">Cognome (facoltativo)</label><input id="last" maxlength="80">
+<label for="kind">Che cosa facciamo?</label><select id="kind"><option>Caffè</option><option>Aperitivo</option><option>Cena</option><option>Passeggiata</option><option>Altro</option></select>
+<label for="start">Quando inizierebbe?</label><input id="start" type="datetime-local" required>
+<label for="end">Quando finirebbe?</label><input id="end" type="datetime-local" required>
+<label for="place">Luogo (facoltativo)</label><input id="place" maxlength="160">
+<button type="submit">Invia richiesta</button></form></section>
+<section class="card"><h2>🙋 Unisciti a un incontro</h2><form id="joinForm">
+<label for="joinName">Nome *</label><input id="joinName" maxlength="80" required>
+<label for="joinLast">Cognome (facoltativo)</label><input id="joinLast" maxlength="80">
+<label for="joinAppointment">Incontro</label><select id="joinAppointment" required><option value="">Seleziona un incontro</option></select>
+<button type="submit">Chiedi di partecipare</button></form><p class="muted">La richiesta sarà valutata dall'amministratore.</p></section>
+<section class="card"><h2>🔐 Area amministratore</h2>
+<div id="loginBox"><form id="loginForm"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button>Accedi</button></form></div>
+<div id="adminBox" class="hidden"><div class="row"><strong>Sei nell'area amministratore</strong><button id="logout" class="secondary" type="button">Esci</button></div>
+<h3>Richieste di incontro</h3><div id="requests"></div><h3>Richieste per unirsi</h3><div id="joins"></div>
+<h3>Blocca un periodo</h3><form id="blockForm"><label for="blockStart">Da</label><input id="blockStart" type="datetime-local" required><label for="blockEnd">A</label><input id="blockEnd" type="datetime-local" required><button>Aggiungi indisponibilità</button></form>
+</div></section>
+</div></main><footer>Caffè? · Ci vediamo presto ☕</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL='https://tbsminkolccjektbxjoc.supabase.co';
+const SUPABASE_KEY='sb_publishable_5vb09_PpVK1vi4bzLgEEEQ_lnltgXOP';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+function msg(t,err=false){$('message').innerHTML='<div class="notice '+(err?'error':'success')+'"></div>';$('message').firstChild.textContent=t;window.scrollTo({top:0,behavior:'smooth'})}
+function date(s){return new Date(s).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'})}
+function localIso(id){return new Date($(id).value).toISOString()}
+async function loadCalendar(){
+ const [a,b]=await Promise.all([db.from('appointments').select('id,meeting_type,starts_at,ends_at,location').eq('status','confirmed').order('starts_at'),db.from('private_blocks').select('starts_at,ends_at').order('starts_at')]);
+ if(a.error||b.error){$('calendar').textContent='Calendario temporaneamente non disponibile.';return}
+ const items=[...(a.data||[]).map(x=>({...x,private:false})),...(b.data||[]).map(x=>({...x,private:true}))].sort((x,y)=>x.starts_at.localeCompare(y.starts_at));
+ $('calendar').innerHTML=items.length?'':'<p class="muted">Nessun incontro o periodo occupato al momento.</p>';
+ const sel=$('joinAppointment');sel.innerHTML='<option value="">Seleziona un incontro</option>';
+ items.filter(x=>!x.private).forEach(x=>{const el=document.createElement('div');el.className='item';const strong=document.createElement('strong');strong.textContent=x.private?'Non disponibile':x.meeting_type;el.append(strong);const p=document.createElement('p');p.className='muted';p.textContent=date(x.starts_at)+' – '+date(x.ends_at)+(x.private?'':(x.location?' · '+x.location:''));el.append(p);$('calendar').append(el);
+ if(!x.private){const o=document.createElement('option');o.value=x.id;o.textContent=x.meeting_type+' · '+date(x.starts_at);sel.append(o)}});
+}
+$('requestForm').addEventListener('submit',async e=>{e.preventDefault();const start=localIso('start'),end=localIso('end');if(new Date(end)<=new Date(start))return msg('L’orario di fine deve essere successivo a quello di inizio.',true);
+ const {error}=await db.from('appointment_requests').insert({first_name:$('first').value.trim(),last_name:$('last').value.trim()||null,meeting_type:$('kind').value,starts_at:start,ends_at:end,location:$('place').value.trim()||null});if(error)return msg('Non sono riuscito a inviare la richiesta. Riprova.',true);e.target.reset();msg('Richiesta inviata! L’amministratore la valuterà.');});
+$('joinForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await db.from('join_requests').insert({appointment_id:$('joinAppointment').value,first_name:$('joinName').value.trim(),last_name:$('joinLast').value.trim()||null});if(error)return msg('Non sono riuscito a inviare la richiesta.',true);e.target.reset();msg('Richiesta di partecipazione inviata!');});
+async function loadAdmin(){const {data:{user}}=await db.auth.getUser();if(!user){$('loginBox').classList.remove('hidden');$('adminBox').classList.add('hidden');return}
+ const {data:yes,error}=await db.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
+ if(error||!yes){await db.auth.signOut();msg('Questo account non è autorizzato come amministratore.',true);return}
+ $('loginBox').classList.add('hidden');$('adminBox').classList.remove('hidden');await loadRequests();await loadJoins();
+}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)return msg('Accesso non riuscito: controlla email e password.',true);await loadAdmin()});
+$('logout').onclick=async()=>{await db.auth.signOut();await loadAdmin()};
+async function loadRequests(){const {data,error}=await db.from('appointment_requests').select('*').order('created_at',{ascending:false});const root=$('requests');root.innerHTML='';if(error){root.textContent='Impossibile caricare le richieste.';return}if(!data.length){root.textContent='Nessuna richiesta.';return}
+ data.forEach(r=>{const el=document.createElement('div');el.className='item';const p=document.createElement('p');p.textContent=r.first_name+' '+(r.last_name||'')+' · '+r.meeting_type+' · '+date(r.starts_at)+' – '+date(r.ends_at)+' · '+(r.location||'luogo da definire')+' · '+r.status;el.append(p);if(r.status==='pending'){const ok=document.createElement('button');ok.textContent='Conferma';ok.onclick=async()=>{const {error}=await db.from('appointments').insert({meeting_type:r.meeting_type,starts_at:r.starts_at,ends_at:r.ends_at,location:r.location,status:'confirmed'});if(error)return msg('Errore nella conferma.',true);await db.from('appointment_requests').update({status:'confirmed'}).eq('id',r.id);await loadRequests();await loadCalendar();msg('Incontro confermato.')};const no=document.createElement('button');no.className='danger';no.textContent='Rifiuta';no.onclick=async()=>{await db.from('appointment_requests').update({status:'rejected'}).eq('id',r.id);await loadRequests()};el.append(ok,no)}root.append(el)});
+}
+async function loadJoins(){const {data,error}=await db.from('join_requests').select('id,first_name,last_name,status,appointment_id').order('created_at',{ascending:false});const root=$('joins');root.innerHTML='';if(error){root.textContent='Impossibile caricare le richieste.';return}if(!data.length){root.textContent='Nessuna richiesta.';return}
+ data.forEach(r=>{const el=document.createElement('div');el.className='item';const p=document.createElement('p');p.textContent=r.first_name+' '+(r.last_name||'')+' · '+r.status;el.append(p);if(r.status==='pending'){for(const [label,status] of [['Approva','confirmed'],['Rifiuta','rejected']]){const b=document.createElement('button');b.textContent=label;if(status==='rejected')b.className='danger';b.onclick=async()=>{await db.from('join_requests').update({status}).eq('id',r.id);await loadJoins()};el.append(b)}}root.append(el)});
+}
+$('blockForm').addEventListener('submit',async e=>{e.preventDefault();const starts_at=localIso('blockStart'),ends_at=localIso('blockEnd');if(new Date(ends_at)<=new Date(starts_at))return msg('La fine deve essere successiva all’inizio.',true);const {error}=await db.from('private_blocks').insert({starts_at,ends_at});if(error)return msg('Non è stato possibile salvare il periodo.',true);e.target.reset();await loadCalendar();msg('Periodo segnato come non disponibile.')});
+db.auth.onAuthStateChange(()=>{loadAdmin()});loadCalendar();loadAdmin();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
