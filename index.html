@@ -54,6 +54,11 @@ function date(s){return new Date(s).toLocaleString('it-IT',{dateStyle:'medium',t
 function localIso(id){return new Date($(id).value).toISOString()}
 function fillQuarterHours(select){select.innerHTML='';for(let hour=0;hour<24;hour++)for(const minute of [0,15,30,45]){const value=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');const option=document.createElement('option');option.value=value;option.textContent=value;select.append(option)}}
 fillQuarterHours($('startTime'));fillQuarterHours($('endTime'));
+const minStartDate='2027-01-01';
+$('startDate').min=minStartDate;$('endDate').min=minStartDate;
+$('startDate').value=minStartDate;$('endDate').value=minStartDate;
+$('startDate').addEventListener('change',()=>{if($('startDate').value<minStartDate)$('startDate').value=minStartDate;$('endDate').min=$('startDate').value;if($('endDate').value<$('startDate').value)$('endDate').value=$('startDate').value});
+$('endDate').addEventListener('change',()=>{if($('endDate').value<$('startDate').value)$('endDate').value=$('startDate').value});
 $('confirmStart').onclick=()=>{const d=$('startDate').value,t=$('startTime').value;if(!d||!t)return msg('Seleziona la data e l’ora di inizio.',true);$('start').value=d+'T'+t;$('endDate').disabled=false;$('endTime').disabled=false;$('confirmEnd').disabled=false;$('endDate').min=d;$('endDate').value=d;$('endTime').value=t;$('end').value='';$('timeHelp').textContent='Inizio confermato: '+new Date(d+'T'+t).toLocaleString('it-IT')+'. La fine parte dalla stessa data e ora.';$('timeHelp').classList.add('time-confirmed');};
 $('startDate').addEventListener('change',()=>{$('start').value='';$('end').value='';$('endDate').disabled=true;$('endTime').disabled=true;$('confirmEnd').disabled=true;$('timeHelp').textContent='Premi OK per confermare il nuovo inizio.';$('timeHelp').classList.remove('time-confirmed')});
 $('startTime').addEventListener('change',()=>{$('start').value='';$('end').value='';$('timeHelp').textContent='Premi OK per confermare il nuovo inizio.';$('timeHelp').classList.remove('time-confirmed')});
