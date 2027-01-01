@@ -47,9 +47,16 @@ async function refresh(){
  const err=r.error||j.error||a.error||b.error;
  if(err){$('status').textContent='Errore di caricamento: '+err.message;return}
  requestRows=r.data||[];joinRows=j.data||[];
- const stored=a.data||[];
- const missing=requestRows.filter(q=>q.status==='confirmed'&&!stored.some(x=>x.meeting_type===q.meeting_type&&new Date(x.starts_at).getTime()===new Date(q.starts_at).getTime()&&new Date(x.ends_at).getTime()===new Date(q.ends_at).getTime())).map(q=>({...q,id:'request-'+q.id,legacyRequest:true}));
- const allAppointments=[...stored,...missing];
+ // Ripristina nella tabella pubblica gli appuntamenti già confermati ma rimasti
+ // soltanto in appointment_requests. La verifica prima dell'inserimento evita duplicati.
+ let stored=a.data||[];
+ const legacyConfirmed=requestRows.filter(q=>q.status==='confirmed'&&!stored.some(x=>x.meeting_type===q.meeting_type&&new Date(x.starts_at).getTime()===new Date(q.starts_at).getTime()&&new Date(x.ends_at).getTime()===new Date(q.ends_at).getTime()));
+ for(const q of legacyConfirmed){
+  const {error:insertError}=await db.from('appointments').insert({meeting_type:q.meeting_type,starts_at:q.starts_at,ends_at:q.ends_at,location:q.location,status:'confirmed'});
+  if(insertError){$('status').textContent='Ripristino appuntamenti confermati non riuscito: '+insertError.message;}
+ }
+ if(legacyConfirmed.length){const latest=await db.from('appointments').select('*').eq('status','confirmed').order('starts_at');if(!latest.error)stored=latest.data||[];}
+ const allAppointments=stored;
  items=[...allAppointments.map(x=>({...x,private:false})),...(b.data||[]).map(x=>({...x,private:true}))];
  renderRequests();renderJoins();renderAppointments(allAppointments);renderBlocks(b.data||[]);renderCalendar(allAppointments,b.data||[]);
  const active=new Set(allAppointments.map(x=>x.id));
