@@ -12,7 +12,7 @@
 <section id="login" class="card"><h2>Accedi come amministratore</h2><form id="loginForm"><label>Email</label><input id="email" type="email" autocomplete="username" required><label>Password</label><input id="password" type="password" autocomplete="current-password" required><button>Accedi</button></form><div id="status" class="status">Accedi con le credenziali amministratore del sito.</div></section>
 <div id="dashboard" class="hidden">
 <section class="card top"><div><strong>Modalità amministratore attiva</strong><div class="muted">Dati aggiornati automaticamente ogni 10 secondi</div></div><button id="logout" class="secondary">Esci</button></section>
-<section class="card"><h2>📅 Calendario completo</h2><div class="legend">Verde: appuntamento · Beige: periodo bloccato. Seleziona un giorno per vedere i dettagli e i partecipanti.</div><div id="calendar">Caricamento…</div></section>
+<section class="card"><h2>📅 Calendario completo</h2><div class="legend">Verde: appuntamento · Beige: periodo bloccato. Seleziona un giorno per vedere i dettagli e i partecipanti.</div><div id="calendar">Caricamento…</div><div id="calendarDiagnostics" class="notice muted">Controllo dati del calendario…</div></section>
 <div class="grid">
 <section class="card"><h2>Richieste di incontro</h2><div id="requests">Caricamento…</div></section>
 <section class="card"><h2>Richieste per unirsi</h2><div id="joins">Caricamento…</div></section>
@@ -58,6 +58,8 @@ async function refresh(){
  if(legacyConfirmed.length){const latest=await db.from('appointments').select('*').eq('status','confirmed').order('starts_at');if(!latest.error)stored=latest.data||[];}
  const allAppointments=stored;
  items=[...allAppointments.map(x=>({...x,private:false})),...(b.data||[]).map(x=>({...x,private:true}))];
+ const statusCounts=requestRows.reduce((acc,row)=>{const s=String(row.status||'senza stato');acc[s]=(acc[s]||0)+1;return acc;},{});
+ $('calendarDiagnostics').textContent='Verifica database · appuntamenti confermati: '+stored.length+' · richieste totali: '+requestRows.length+' ('+Object.entries(statusCounts).map(([s,n])=>s+': '+n).join(', ')+') · periodi bloccati: '+(b.data||[]).length+(legacyConfirmed.length?' · appuntamenti recuperati: '+legacyConfirmed.length:'');
  renderRequests();renderJoins();renderAppointments(allAppointments);renderBlocks(b.data||[]);renderCalendar(allAppointments,b.data||[]);
  const active=new Set(allAppointments.map(x=>x.id));
  const pending=joinRows.filter(x=>active.has(x.appointment_id)&&x.status==='pending');
